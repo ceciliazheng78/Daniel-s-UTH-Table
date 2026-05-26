@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ultimate Texas Hold'em 训练桌</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg: #02202f;
+      --bg-dark: #011621;
+      --felt: #0b5c3b;
+      --felt-dark: #063e28;
+      --accent: #f9b234;
+      --accent-soft: #f3d18b;
+      --text-main: #f7f9fb;
+      --text-muted: #a9b4c4;
+      --danger: #e25d5d;
+      --success: #38c172;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #053b5a, #010b12 55%);
+      color: var(--text-main);
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 12px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, rgba(3, 22, 40, 0.9), rgba(5, 49, 80, 0.9));
+      border-radius: 10px;
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(248, 196, 90, 0.25);
+    }
+
+    .hud-left,
+    .hud-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(7, 27, 49, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pill strong {
+      color: var(--accent-soft);
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .status-chip {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(11, 92, 59, 0.3);
+      color: var(--accent-soft);
+    }
+
+    .status-chip[data-phase="betting"],
+    .status-chip[data-phase="preflop"] {
+      background: rgba(249, 178, 52, 0.13);
+      color: var(--accent-soft);
+    }
+
+    .status-chip[data-phase="flop"],
+    .status-chip[data-phase="river"] {
+      background: rgba(57, 160, 238, 0.16);
+      color: #9dd6ff;
+    }
+
+    .status-chip[data-phase="showdown"],
+    .status-chip[data-phase="settled"] {
+      background: rgba(56, 193, 114, 0.16);
+      color: var(--success);
+    }
+
+    .badge {
+      font-size: 11px;
+      opacity: 0.8;
+    }
+
+    .delta {
+      font-weight: 600;
+    }
+
+    .delta.positive {
+      color: var(--success);
+    }
+
+    .delta.negative {
+      color: var(--danger);
+    }
+
+    .table {
+      position: relative;
+      background: radial-gradient(circle at top, var(--felt), var(--felt-dark) 55%);
+      border-radius: 22px;
+      padding: 14px 16px 16px;
+      box-shadow:
+        0 0 0 2px rgba(0, 0, 0, 0.35),
+        0 22px 40px rgba(0, 0, 0, 0.7),
+        inset 0 0 40px rgba(0, 0, 0, 0.6);
+      border: 2px solid rgba(178, 130, 40, 0.7);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 6px;
+    }
+
+    .table-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 2px 0;
+      flex-wrap: wrap;
+    }
+
+    .section-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.55);
+      margin-bottom: 4px;
+      text-align: center;
+    }
+
+    .hand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 84px;
+    }
+
+    .card {
+      width: 54px;
+      height: 76px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, #f8fafc, #d9e2f2);
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.55),
+        inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 5px;
+      color: #111827;
+      font-weight: 600;
+      position: relative;
+    }
+
+    .card.red {
+      color: #b91c1c;
+    }
+
+    .card .rank {
+      font-size: 16px;
+    }
+
+    .card .suit {
+      font-size: 13px;
+      align-self: flex-end;
+    }
+
+    .card .center-suit {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      opacity: 0.18;
+    }
+
+    .card.back {
+      background: radial-gradient(circle at 20% 0%, #f9b234, #a86b00 55%);
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.7),
+        inset 0 0 0 2px rgba(0, 0, 0, 0.25);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card.back::before {
+      content: "";
+      position: absolute;
+      inset: 8px 6px;
+      border-radius: 6px;
+      background-image: radial-gradient(#ffdca1 1px, transparent 1px);
+      background-size: 6px 6px;
+      opacity: 0.7;
+    }
+
+    .card-placeholder {
+      width: 54px;
+      height: 76px;
+      border-radius: 8px;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      opacity: 0.4;
+    }
+
+    .board {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 2px 0 4px;
+    }
+
+    .pot-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .chip-area {
+      min-width: 90px;
+      padding: 6px 9px;
+      border-radius: 999px;
+      background: rgba(3, 34, 24, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .chip-area strong {
+      display: block;
+      font-size: 12px;
+      color: var(--accent-soft);
+      margin-bottom: 2px;
+    }
+
+    .chip-amount {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .controls {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bet-controls,
+    .action-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    input[type="number"] {
+      width: 80px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(5, 26, 46, 0.9);
+      color: var(--text-main);
+      font-size: 13px;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(249, 178, 52, 0.5);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #f9b234, #d58810);
+      color: #1f2933;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+      transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.06s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translateY(-0.5px);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #163b64, #10273c);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-muted);
+      box-shadow: none;
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #f97373, #c83232);
+      color: #111827;
+    }
+
+    .log {
+      margin-top: 4px;
+      min-height: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .log strong {
+      color: var(--accent-soft);
+    }
+
+    .log .highlight-win {
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    .log .highlight-lose {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .sidebar {
+      margin-top: 4px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(3, 22, 40, 0.85), rgba(6, 56, 40, 0.85));
+      border: 1px solid rgba(248, 196, 90, 0.25);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 8px;
+    }
+
+    .sidebar-section h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: rgba(248, 196, 90, 0.9);
+      margin-bottom: 4px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      margin: 1px 0;
+    }
+
+    .stat-label {
+      opacity: 0.8;
+    }
+
+    .stat-value {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .hint {
+      font-size: 11px;
+      opacity: 0.9;
+    }
+
+    .paytable {
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 4px 6px;
+      font-size: 11px;
+    }
+
+    .paytable-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 4px;
+      padding: 1px 0;
+    }
+
+    .paytable-header {
+      font-weight: 600;
+      color: var(--accent-soft);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 2px;
+      padding-bottom: 1px;
+    }
+
+    @media (max-width: 800px) {
+      body {
+        padding: 8px;
+      }
+      .table {
+        padding: 10px;
+      }
+      .card {
+        width: 46px;
+        height: 66px;
+      }
+      .card-placeholder {
+        width: 46px;
+        height: 66px;
+      }
+      .sidebar {
+        grid-template-columns: 1fr;
+      }
+      .hud {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <div class="pill">
+          筹码：
+          <strong id="bankroll-display"></strong>
+        </div>
+        <div class="pill">
+          本局输赢：
+          <span id="delta-display" class="delta">0</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div id="phase-chip" class="status-chip" data-phase="betting">
+          等待下注
+        </div>
+        <div class="pill badge">
+          已玩局数：<strong id="hands-played-display">0</strong>
+        </div>
+        <div class="pill badge">
+          胜率：<strong id="win-rate-display">0%</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="table">
+      <div>
+        <div class="section-label">庄家</div>
+        <div class="hand" id="dealer-hand">
+          <div class="card-placeholder"></div>
+          <div class="card-placeholder"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">公共牌</div>
+        <div class="board" id="board">
+          <div class="card-placeholder"></div>
+          <div class="card-placeholder"></div>
+          <div class="card-placeholder"></div>
+          <div class="card-placeholder"></div>
+          <div class="card-placeholder"></div>
+        </div>
+        <div class="pot-row">
+          <div class="chip-area">
+            <strong>Ante</strong>
+            <span class="chip-amount" id="ante-amount">0</span>
+          </div>
+          <div class="chip-area">
+            <strong>Blind</strong>
+            <span class="chip-amount" id="blind-amount">0</span>
+          </div>
+          <div class="chip-area">
+            <strong>Play</strong>
+            <span class="chip-amount" id="play-amount">0</span>
+          </div>
+          <div class="chip-area">
+            <strong>Trips</strong>
+            <span class="chip-amount" id="trips-amount">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">玩家</div>
+        <div class="hand" id="player-hand">
+          <div class="card-placeholder"></div>
+          <div class="card-placeholder"></div>
+        </div>
+        <div class="controls">
+          <div class="bet-controls">
+            <span class="field-label">底注 Ante：</span>
+            <input type="number" id="ante-input" min="1" step="1" value="10" />
+            <label class="field-label">
+              <input type="checkbox" id="trips-toggle" checked />
+              开启 Trips 奖金
+            </label>
+            <button id="deal-button" class="btn">发牌开局</button>
+          </div>
+          <div class="action-controls">
+            <button id="check-button" class="btn btn-secondary" disabled>Check</button>
+            <button id="play-4x-button" class="btn" disabled>Play 4x</button>
+            <button id="play-3x-button" class="btn" disabled>Play 3x</button>
+            <button id="play-2x-button" class="btn" disabled>Play 2x</button>
+            <button id="play-1x-button" class="btn btn-secondary" disabled>Play 1x</button>
+            <button id="fold-button" class="btn btn-danger" disabled>弃牌 Fold</button>
+            <button id="next-hand-button" class="btn btn-ghost" disabled>下一局</button>
+          </div>
+        </div>
+        <div id="log" class="log"></div>
+      </div>
+    </main>
+
+    <section class="sidebar">
+      <div class="sidebar-section">
+        <h3>统计面板</h3>
+        <div class="stat-row">
+          <span class="stat-label">总局数</span>
+          <span class="stat-value" id="stat-hands">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">赢局数</span>
+          <span class="stat-value" id="stat-wins">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">平局数</span>
+          <span class="stat-value" id="stat-pushes">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">输局数</span>
+          <span class="stat-value" id="stat-losses">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">累计盈亏</span>
+          <span class="stat-value" id="stat-net">0</span>
+        </div>
+        <p class="hint">
+          这里只是简单统计，后续可以扩展为根据不同决策点分析长期期望。
+        </p>
+      </div>
+      <div class="sidebar-section">
+        <h3>Blind / Trips 赔付 (UTH-01)</h3>
+        <div class="paytable">
+          <div class="paytable-row paytable-header">
+            <span>牌型</span>
+            <span>Blind</span>
+            <span>Trips</span>
+          </div>
+          <div class="paytable-row">
+            <span>Royal Flush</span>
+            <span>500 : 1</span>
+            <span>50 : 1</span>
+          </div>
+          <div class="paytable-row">
+            <span>Straight Flush</span>
+            <span>50 : 1</span>
+            <span>40 : 1</span>
+          </div>
+          <div class="paytable-row">
+            <span>Four of a Kind</span>
+            <span>10 : 1</span>
+            <span>30 : 1</span>
+          </div>
+          <div class="paytable-row">
+            <span>Full House</span>
+            <span>3 : 1</span>
+            <span>9 : 1</span>
+          </div>
+          <div class="paytable-row">
+            <span>Flush</span>
+            <span>3 : 2</span>
+            <span>7 : 1</span>
+          </div>
+          <div class="paytable-row">
+            <span>Straight</span>
+            <span>1 : 1</span>
+            <span>4 : 1</span>
+          </div>
+          <div class="paytable-row">
+            <span>Trips</span>
+            <span>-</span>
+            <span>3 : 1</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="uth-game.js"></script>
+</body>
+</html>
+
